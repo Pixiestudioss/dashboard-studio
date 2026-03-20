@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>Studio Dashboard PRO</title>
+
+<style>
+body { font-family: Arial; background:#f0f0f0; }
+
+.container {
+  max-width:800px;
+  margin:40px auto;
+  background:#fff;
+  padding:20px;
+  border-radius:10px;
+}
+
+input, button {
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+}
+
+button { background:#4CAF50; color:white; border:none; }
+.delete { background:red; }
+.edit { background:orange; }
+
+table {
+  width:100%;
+  margin-top:20px;
+  border-collapse:collapse;
+}
+
+th, td {
+  border:1px solid #ccc;
+  padding:8px;
+}
+
+.hidden { display:none; }
+</style>
+</head>
+
+<body>
+
+<div class="container" id="loginDiv">
+  <h2>Login</h2>
+  <input id="username" placeholder="Username">
+  <input id="password" type="password" placeholder="Parola">
+  <button onclick="login()">Login</button>
+</div>
+
+<div class="container hidden" id="dashboardDiv">
+
+  <h2 id="roleTitle"></h2>
+
+  <!-- SUPER ADMIN -->
+  <div id="superAdminPanel" class="hidden">
+    <h3>Adauga Admin</h3>
+    <input id="newAdminUser" placeholder="Username">
+    <input id="newAdminPass" placeholder="Parola">
+    <button onclick="addAdmin()">Adauga Admin</button>
+  </div>
+
+  <!-- FORM -->
+  <h3>Adauga Model</h3>
+  <input id="modelName" placeholder="Nume">
+  <input id="modelHours" placeholder="Ore">
+  <input id="modelEarnings" placeholder="Venit">
+  <input id="modelPercent" placeholder="% Studio (ex: 50)">
+  <input id="modelDate" type="date">
+  <input id="modelNotes" placeholder="Comentarii">
+
+  <button onclick="addModel()">Adauga</button>
+
+  <table id="table">
+    <tr>
+      <th>Nume</th>
+      <th>Ore</th>
+      <th>Venit</th>
+      <th>Studio</th>
+      <th>Data</th>
+      <th>Actiuni</th>
+    </tr>
+  </table>
+
+  <p>Total ore: <span id="totalH">0</span></p>
+  <p>Total venit: <span id="totalE">0</span></p>
+
+  <button onclick="logout()">Logout</button>
+
+</div>
+
+<script>
+
+// INIT
+let users = JSON.parse(localStorage.getItem("users")) || {
+  "admin": { pass:"1234", role:"super" }
+};
+
+let currentUser = null;
+
+// LOGIN
+function login() {
+  let u = username.value;
+  let p = password.value;
+
+  if(users[u] && users[u].pass === p) {
+    currentUser = u;
+
+    loginDiv.classList.add("hidden");
+    dashboardDiv.classList.remove("hidden");
+
+    roleTitle.innerText = users[u].role === "super"
+      ? "SUPER ADMIN"
+      : "ADMIN: " + u;
+
+    if(users[u].role === "super") {
+      superAdminPanel.classList.remove("hidden");
+    }
+
+    refresh();
+  } else {
+    alert("Login gresit");
+  }
+}
+
+// LOGOUT
+function logout() {
+  location.reload();
+}
+
+// ADD ADMIN (doar super)
+function addAdmin() {
+  let u = newAdminUser.value;
+  let p = newAdminPass.value;
+
+  if(!u || !p) return alert("Completeaza!");
+
+  users[u] = { pass:p, role:"admin" };
+  localStorage.setItem("users", JSON.stringify(users));
+
+  alert("Admin creat!");
+}
+
+// ADD MODEL
+function addModel() {
+  let data = getData();
+
+  let m = {
+    name: modelName.value,
+    hours: modelHours.value,
+    earnings: modelEarnings.value,
+    percent: modelPercent.value,
+    date: modelDate.value,
+    notes: modelNotes.value
+  };
+
+  if(!m.name) return alert("Nume lipsa");
+
+  data.push(m);
+  saveData(data);
+
+  clear();
+  refresh();
+}
+
+// REFRESH
+function refresh() {
+  table.innerHTML = `
+    <tr>
+      <th>Nume</th>
+      <th>Ore</th>
+      <th>Venit</th>
+      <th>Studio</th>
+      <th>Data</th>
+      <th>Actiuni</th>
+    </tr>`;
+
+  let data = getData();
+
+  let th=0, te=0;
+
+  data.forEach((m,i) => {
+
+    let studio = (m.earnings * m.percent / 100) || 0;
+
+    let row = table.insertRow();
+
+    row.insertCell(0).innerText = m.name;
+    row.insertCell(1).innerText = m.hours;
+    row.insertCell(2).innerText = m.earnings;
+    row.insertCell(3).innerText = studio;
+    row.insertCell(4).innerText = m.date;
+
+    row.insertCell(5).innerHTML = `
+      <button class="edit" onclick="edit(${i})">Edit</button>
+      <button class="delete" onclick="del(${i})">Delete</button>
+    `;
+
+    th += Number(m.hours)||0;
+    te += Number(m.earnings)||0;
+  });
+
+  totalH.innerText = th;
+  totalE.innerText = te;
+}
+
+// DELETE
+function del(i) {
+  let data = getData();
+  data.splice(i,1);
+  saveData(data);
+  refresh();
+}
+
+// EDIT
+function edit(i) {
+  let data = getData();
+  let m = data[i];
+
+  modelName.value = m.name;
+  modelHours.value = m.hours;
+  modelEarnings.value = m.earnings;
+  modelPercent.value = m.percent;
+  modelDate.value = m.date;
+  modelNotes.value = m.notes;
+
+  del(i);
+}
+
+// STORAGE
+function getData() {
+  let key = users[currentUser].role === "super"
+    ? "allModels"
+    : currentUser;
+
+  return JSON.parse(localStorage.getItem(key)) || [];
+}
+
+function saveData(data) {
+  let key = users[currentUser].role === "super"
+    ? "allModels"
+    : currentUser;
+
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+// CLEAR
+function clear() {
+  modelName.value="";
+  modelHours.value="";
+  modelEarnings.value="";
+  modelPercent.value="";
+  modelDate.value="";
+  modelNotes.value="";
+}
+
+</script>
+
+</body>
+</html>
